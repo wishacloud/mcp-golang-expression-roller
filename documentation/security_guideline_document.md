@@ -1,116 +1,98 @@
-# Security Guidelines for codeguide-starter
+# Security Guidelines for `codeguide-starter-fullstack` as a BFF for a Golang MCP Service
 
-This document defines mandatory security principles and implementation best practices tailored to the **codeguide-starter** repository. It aligns with Security-by-Design, Least Privilege, Defense-in-Depth, and other core security tenets. All sections reference specific areas of the codebase (e.g., `/app/api/auth/route.ts`, CSS files, environment configuration) to ensure practical guidance.
+This document describes security best practices and recommendations for using the `codeguide-starter-fullstack` Next.js template as a Backend‐for‐Frontend (BFF) to proxy and protect a Golang MCP (micro-calculator-plus) service. It aligns with security‐by‐design principles to ensure a robust, maintainable, and secure client‐facing application.
 
 ---
 
 ## 1. Security by Design
 
-• Embed security from day one: review threat models whenever adding new features (e.g., new API routes, data fetching).
-• Apply “secure defaults” in Next.js configuration (`next.config.js`), enabling strict mode and disabling debug flags in production builds.
-• Maintain a security checklist in your PR template to confirm that each change has been reviewed against this guideline.
-
----
+- **Embed security early**: Review security requirements during design, not as an afterthought. Treat every feature (authentication, API routing, UI rendering) as a potential attack surface.  
+- **Defense in Depth**: Layer controls (e.g., authentication → API proxy → Golang service) so that the compromise of one layer doesn’t breach the entire system.
+- **Least Privilege**: Provide each component (Next.js processes, database users, Golang service) only the permissions it strictly needs.
 
 ## 2. Authentication & Access Control
 
-### 2.1 Password Storage
-- Use **bcrypt** (or Argon2) with a per-user salt to hash passwords in `/app/api/auth/route.ts`.
-- Enforce a strong password policy on both client and server: minimum 12 characters, mixed case, numbers, and symbols.
+### 2.1 Authentication (Better Auth)
 
-### 2.2 Session Management
-- Issue sessions via Secure, HttpOnly, SameSite=strict cookies. Do **not** expose tokens to JavaScript.
-- Implement absolute and idle timeouts. For example, invalidate sessions after 30 minutes of inactivity.
-- Protect against session fixation by regenerating session IDs after authentication.
+- Enforce strong password policies: minimum length, complexity checks, and periodic rotation.  
+- Store passwords with Argon2 or bcrypt + unique, per-user salts.  
+- Protect session tokens:  
+  - Use `HttpOnly`, `Secure` and `SameSite=strict` cookies.  
+  - Rotate session identifiers on privilege elevation.  
+  - Enforce idle and absolute session timeouts.  
+- Consider enabling Multi-Factor Authentication (MFA) for elevated operations.
 
-### 2.3 Brute-Force & Rate Limiting
-- Apply rate limiting at the API layer (e.g., using `express-rate-limit` or Next.js middleware) on `/api/auth` to throttle repeated login attempts.
-- Introduce exponential backoff or temporary lockout after N failed attempts.
+### 2.2 Authorization (RBAC)
 
-### 2.4 Role-Based Access Control (Future)
-- Define user roles in your database model (e.g., `role = 'user' | 'admin'`).
-- Enforce server-side authorization checks in every protected route (e.g., in `dashboard/layout.tsx` loader functions).
+- Define clear roles (e.g., `user`, `admin`).  
+- Implement server-side role checks in Next.js Route Handlers before proxying requests to the Golang service.  
+- Never trust client-supplied role or scope claims.
 
----
+## 3. Secure API Integration (BFF Layer)
 
-## 3. Input Handling & Processing
+- **Route Handlers as Proxy**: Use Next.js App Router `/app/api/*/route.ts` to authenticate, authorize, and sanitize requests before forwarding to Golang.  
+- **HTTPS Only**: Mandate TLS 1.2+ on both client→Next.js and Next.js→Golang channels.  
+- **Rate Limiting & Throttling**: Implement per-user or per-IP throttles in the BFF to mitigate brute-force and DoS attempts.  
+- **CORS**: Restrict `Access-Control-Allow-Origin` to trusted domains.  
+- **API Versioning**: Namespace your routes (e.g., `/api/v1/mcp/`) to allow safe evolution.
 
-### 3.1 Validate & Sanitize All Inputs
-- On **client** (`sign-up/page.tsx`, `sign-in/page.tsx`): perform basic format checks (email regex, password length).
-- On **server** (`/app/api/auth/route.ts`): re-validate inputs with a schema validator (e.g., `zod`, `Joi`).
-- Reject or sanitize any unexpected fields to prevent injection attacks.
+## 4. Input Validation & Output Encoding
 
-### 3.2 Prevent Injection
-- If you introduce a database later, always use parameterized queries or an ORM (e.g., Prisma) rather than string concatenation.
-- Avoid dynamic `eval()` or template rendering with unsanitized user input.
+- **Server-Side Validation**: Validate all request payloads in Route Handlers using a strict schema (e.g., `zod`, `Joi`). Reject unexpected fields.  
+- **Prevent Injection**: Do not interpolate user input into shell commands, SQL strings, or HTML templates.  
+- **Output Encoding**: When rendering user‐controlled data in React, rely on JSX escaping. For any raw HTML, use a vetted sanitizer (e.g., `DOMPurify`).
 
-### 3.3 Safe Redirects
-- When redirecting after login or logout, validate the target against an allow-list to prevent open redirects.
+## 5. Data Protection & Privacy
 
----
-
-## 4. Data Protection & Privacy
-
-### 4.1 Encryption & Secrets
-- Enforce HTTPS/TLS 1.2+ for all front-end ↔ back-end communications.
-- Never commit secrets—use environment variables and a secrets manager (e.g., AWS Secrets Manager, Vault).
-
-### 4.2 Sensitive Data Handling
-- Do ​not​ log raw passwords, tokens, or PII in server logs. Mask or redact any user identifiers.
-- If storing PII in `data.json` or a future database, classify it and apply data retention policies.
-
----
-
-## 5. API & Service Security
-
-### 5.1 HTTPS Enforcement
-- In production, redirect all HTTP traffic to HTTPS (e.g., via Vercel’s redirect rules or custom middleware).
-
-### 5.2 CORS
-- Configure `next.config.js` or API middleware to allow **only** your front-end origin (e.g., `https://your-domain.com`).
-
-### 5.3 API Versioning & Minimal Exposure
-- Version your API routes (e.g., `/api/v1/auth`) to handle future changes without breaking clients.
-- Return only necessary fields in JSON responses; avoid leaking internal server paths or stack traces.
-
----
+- **Encryption in Transit and At Rest**:  
+  - Use TLS for all network calls.  
+  - Enable Transparent Data Encryption (TDE) or pgcrypto for PostgreSQL if supported.  
+- **Secrets Management**:  
+  - Do not commit `.env` or secrets to Git.  
+  - Use a vault (e.g., AWS Secrets Manager, HashiCorp Vault) or CI/CD secrets store.  
+- **Minimize PII**: Store only necessary user data (e.g., username, roles). Mask or truncate sensitive fields in logs.
 
 ## 6. Web Application Security Hygiene
 
-### 6.1 CSRF Protection
-- Use anti-CSRF tokens for any state-changing API calls. Integrate Next.js CSRF middleware or implement synchronizer tokens stored in cookies.
+- **CSRF Protection**: Use built-in Next.js CSRF defenses or inject anti-CSRF tokens into all state-changing forms and fetch requests.  
+- **Security Headers**: Configure the following via Next.js middleware or your web server:  
+  - `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`  
+  - `Content-Security-Policy`: restrict script and style sources, disallow `unsafe-inline`.  
+  - `X-Content-Type-Options: nosniff`  
+  - `X-Frame-Options: DENY`  
+  - `Referrer-Policy: no-referrer-when-downgrade`  
+- **Secure Cookies**: set `Secure`, `HttpOnly`, `SameSite=Strict` on all session or auth cookies.  
+- **Subresource Integrity (SRI)**: When loading third-party scripts/styles, include integrity hashes.
 
-### 6.2 Security Headers
-- In `next.config.js` (or a custom server), add these headers:
-  - `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`
-  - `X-Content-Type-Options: nosniff`
-  - `X-Frame-Options: DENY`
-  - `Referrer-Policy: no-referrer-when-downgrade`
-  - `Content-Security-Policy`: restrict script/style/src to self and trusted CDNs.
+## 7. Infrastructure & Deployment
 
-### 6.3 Secure Cookies
-- Set `Secure`, `HttpOnly`, `SameSite=Strict` on all cookies. Avoid storing sensitive data in `localStorage`.
-
-### 6.4 Prevent XSS
-- Escape or encode all user-supplied data in React templates. Avoid `dangerouslySetInnerHTML` unless content is sanitized.
-
----
-
-## 7. Infrastructure & Configuration Management
-
-- Harden your hosting environment (e.g., Vercel/Netlify) by disabling unnecessary endpoints (GraphQL/GraphiQL playgrounds in production).
-- Rotate secrets and API keys regularly via your secrets manager.
-- Maintain minimal privileges: e.g., database accounts should only have read/write on required tables.
-- Keep Node.js, Next.js, and all system packages up to date.
-
----
+- **Docker Hardening**:  
+  - Run containers as non-root users.  
+  - Disable unused capabilities and mount secrets via Docker secrets or in-memory volumes.  
+- **Server Configuration**:  
+  - Disable directory listing, remove default pages, and restrict SSH and database ports via firewall.  
+  - Enforce TLS only (disable SSLv3, TLS1.0/1.1).  
+- **Logging & Monitoring**:  
+  - Centralize logs with redaction of sensitive data.  
+  - Alert on anomalies, high error rates, or unusual traffic patterns.
 
 ## 8. Dependency Management
 
-- Commit and maintain `package-lock.json` to guarantee reproducible builds.
-- Integrate a vulnerability scanner (e.g., GitHub Dependabot, Snyk) to monitor and alert on CVEs in dependencies.
-- Trim unused packages; each added library increases the attack surface.
+- **Lockfiles**: Commit `package-lock.json`/`yarn.lock` to ensure deterministic installs.  
+- **Vulnerability Scanning**: Integrate SCA (e.g., Dependabot, Snyk) in CI to catch CVEs in transitive dependencies.  
+- **Minimal Footprint**: Remove unused dependencies and audit `shadcn/ui` components and Drizzle plugins for security advisories.
+
+## 9. CI/CD & Testing Security
+
+- **Automated Tests**:  
+  - Unit test input validation, authentication flows, and custom Route Handler logic.  
+  - Integration test the end-to-end BFF → Golang flow (using test credentials and a sandbox endpoint).  
+- **Pipeline Hardening**:  
+  - Require signed commits, protected branches, and review approvals.  
+  - Use separate build agents with least privileges.  
+  - Store build secrets in a secure vault; avoid printing them in logs.
 
 ---
 
-Adherence to these guidelines will ensure that **codeguide-starter** remains secure, maintainable, and resilient as it evolves. Regularly review and update this document to reflect new threats and best practices.
+### Conclusion
+By following these guidelines, you ensure that your `codeguide-starter-fullstack` frontend and BFF layer are built with robust, layered security controls. This allows your Golang MCP service to operate behind a hardened proxy, safeguarding user data, protecting against common web threats, and enabling a secure, maintainable full-stack architecture.

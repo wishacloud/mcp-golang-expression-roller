@@ -1,90 +1,110 @@
-# Tech Stack Document
+# Tech Stack Document for mcp-golang-expression-roller
 
-This document explains the key technologies chosen for the **codeguide-starter** project. It’s written in everyday language so anyone—technical or not—can understand why each tool was picked and how it supports the application.
+This document explains, in easy-to-understand terms, why each technology was chosen for the mcp-golang-expression-roller project and how they work together to create a fast, secure, and user-friendly application.
 
 ## 1. Frontend Technologies
-The frontend is everything the user sees and interacts with. For this project, we’ve used:
 
-- **Next.js (App Router)**
-  - A React framework that makes page routing, server-side rendering, and API routes very simple.
-  - Enhances user experience by pre-rendering pages on the server or at build time, leading to faster initial load.
-- **React 18**
-  - The underlying library for building user interfaces with reusable components.
-  - Provides a smooth, interactive experience thanks to its virtual DOM and modern hooks.
-- **TypeScript**
-  - A superset of JavaScript that adds types (labels for data).
-  - Helps catch errors early during development and makes the code easier to maintain.
-- **CSS (globals.css & theme.css)**
-  - **globals.css** applies base styles (fonts, colors, resets) across the entire app.
-  - **dashboard/theme.css** defines the look and feel specific to the dashboard area.
-  - This separation keeps styles organized and avoids accidental style conflicts.
+Our frontend is the part of the application that runs in the user’s browser. It handles everything you see and interact with.
 
-By combining these tools, we have a clear structure (Next.js folders for pages and layouts), safer code (TypeScript), and flexible styling with vanilla CSS.
+- **Next.js 15 (App Router)**
+  • A React-based framework that makes page routing and data fetching straightforward.  
+  • Handles both static and server-rendered pages, improving load times and SEO.  
+  • Built-in support for API routes lets us create secure server endpoints alongside the UI.
+
+- **React**  
+  • The core library for building interactive user interfaces.  
+  • Breaks the UI into reusable components (buttons, forms, tables), making development faster and maintenance easier.
+
+- **TypeScript**  
+  • Adds strong typing to JavaScript, catching errors early and improving overall code quality.  
+  • Helps define clear contracts for data passed between components and to the backend.
+
+- **Tailwind CSS v4**  
+  • A utility-first CSS framework that provides small, composable classes (e.g., `p-4`, `text-center`) to style elements.  
+  • Speeds up styling by avoiding writing custom CSS from scratch.
+
+- **shadcn/ui**  
+  • A collection of pre-built, accessible UI components (inputs, buttons, cards, tables) that work seamlessly with Tailwind.  
+  • Ensures a consistent look and feel across the application without building every component by hand.
+
+- **next-themes**  
+  • Enables light/dark mode theming with minimal setup.  
+  • Lets users switch between themes instantly, improving usability in different lighting conditions.
 
 ## 2. Backend Technologies
-The backend handles data, user accounts, and the logic behind the scenes. Our choices here are:
 
-- **Next.js API Routes**
-  - Allows us to write server-side code (`route.ts` files) alongside our frontend in the same project.
-  - Runs on Node.js, so we can handle requests like sign-up, sign-in, and data fetching in one place.
-- **Node.js Runtime**
-  - The JavaScript environment on the server that executes our API routes.
-- **bcrypt** (npm package)
-  - A library for hashing passwords securely before storing them.
-  - Ensures that even if someone got access to our data, raw passwords aren’t visible.
-- **(Optional) NextAuth.js or JWT**
-  - While this starter kit shows a custom authentication flow, it can easily integrate services like NextAuth.js for email-based login or JWT (JSON Web Tokens) for stateless sessions.
+The backend handles data operations, user authentication, and acts as a secure bridge to our Golang MCP service.
 
-These components work together to receive user credentials, verify or store them securely, manage sessions or tokens, and deliver protected data back to the frontend.
+- **Next.js API Routes (Serverless Functions)**  
+  • Let us define custom endpoints within the same codebase as the frontend.  
+  • Act as a “Backend for Frontend” (BFF), hiding the Golang service URL from the browser and centralizing business logic.
+
+- **Better Auth**  
+  • Provides secure user authentication (sign-in, registration, password reset) out of the box.  
+  • Manages user sessions and protects API routes, so only authorized users can access the dashboard and tools.
+
+- **Drizzle ORM**  
+  • A TypeScript-friendly library for interacting with PostgreSQL in a type-safe way.  
+  • Ensures database queries match our code’s data types, reducing runtime errors.
+
+- **PostgreSQL**  
+  • A reliable, open-source relational database.  
+  • Stores user profiles, preferences, and optional histories of calculations or dice rolls.
 
 ## 3. Infrastructure and Deployment
-Infrastructure covers where and how we host the app, as well as how changes get delivered:
 
-- **Git & GitHub**
-  - Version control system (Git) and remote hosting (GitHub) keep track of all code changes and allow team collaboration.
-- **Vercel (or Netlify)**
-  - A popular hosting service optimized for Next.js, with one-click deployments and global content delivery.
-  - Automatically rebuilds and deploys the site whenever code is pushed to the main branch.
-- **GitHub Actions (CI/CD)**
-  - Automates tasks like linting (ESLint), formatting (Prettier), and running any tests you add.
-  - Ensures that only clean, tested code goes live.
+These tools and patterns ensure the app is easy to set up, reliable to run, and straightforward to update.
 
-Together, these tools provide a reliable, scalable setup where every code change is tested and deployed quickly, with minimal manual work.
+- **Docker & Docker Compose**  
+  • Containerize the frontend, database, and eventually the Golang MCP service into isolated environments.  
+  • A single `docker-compose up` command spins up the entire stack locally, ensuring everyone on the team runs the same setup.
+
+- **Version Control (Git + GitHub)**  
+  • Tracks code changes, enables collaboration, and maintains a history of who changed what and when.  
+  • Supports pull requests and code reviews to keep quality high.
+
+- **CI/CD Pipeline (e.g., GitHub Actions)**
+  • Automates testing, linting, and deployment whenever code is pushed.  
+  • Catches errors early and speeds up the release of new features or bug fixes.
+
+- **Environment Variables**  
+  • Store service URLs, database credentials, and secret keys outside the codebase.  
+  • Makes it simple to switch between development, staging, and production settings.
 
 ## 4. Third-Party Integrations
-While this starter kit is minimal by design, it already includes or can easily add:
 
-- **bcrypt**
-  - For secure password hashing (included as an npm dependency).
-- **NextAuth.js** (optional)
-  - A full-featured authentication library supporting email/password, OAuth, and more.
-- **Sentry or LogRocket** (optional)
-  - For real-time error tracking and performance monitoring in production.
+We rely on external services to handle specialized tasks, speeding up development and improving reliability.
 
-These integrations help extend the app’s capabilities without building every feature from scratch.
+- **Better Auth** (Authentication Service)  
+  • Offloads secure login and session management to a trusted provider.  
+  • Reduces the risk of security vulnerabilities in our own code.
+
+*(No payment or analytics tools are currently integrated, but the setup can easily be extended to include services like Stripe or Google Analytics in the future.)*
 
 ## 5. Security and Performance Considerations
-We’ve baked in several measures to keep users safe and the app running smoothly:
 
-Security:
-- Passwords are never stored in plain text—bcrypt hashes them with a random salt.
-- API routes can implement CSRF protection and input validation to block malicious requests.
-- Session tokens or cookies are marked secure and HttpOnly to prevent theft via JavaScript.
+We’ve built in measures to protect user data and deliver a smooth experience.
 
-Performance:
-- Server-side rendering (SSR) and static site generation (SSG) in Next.js deliver pages faster.
-- Code splitting and lazy-loaded components ensure users only download what they need.
-- Global CSS and theme files are small and cached by the browser for quick repeat visits.
+- **Authentication & Authorization**  
+  • All protected pages and API routes verify that a user is signed in before granting access.  
+  • Session cookies or tokens are securely stored and transmitted over HTTPS.
 
-These strategies work together to give users a fast, secure experience every time.
+- **Data Protection**  
+  • Sensitive secrets (API keys, database passwords) are never checked into the code repository.  
+  • Database access is restricted by role and network rules within Docker or the hosting platform.
+
+- **Performance Optimizations**  
+  • Server-Side Rendering (SSR) and static generation reduce initial load times and improve SEO.  
+  • Tailwind’s utility classes generate small, optimized CSS bundles.  
+  • Code splitting and lazy loading ensure users only download the code they need for each page.
 
 ## 6. Conclusion and Overall Tech Stack Summary
-In building **codeguide-starter**, we chose technologies that:
 
-- Align with modern web standards (Next.js, React, TypeScript).
-- Provide a clear, file-based project structure for rapid onboarding.
-- Offer built-in support for server-side rendering, API routes, and static assets.
-- Emphasize security through password hashing, session management, and safe defaults.
-- Enable easy scaling and future enhancements via modular code and optional integrations.
+The mcp-golang-expression-roller starter combines a modern, type-safe frontend with a secure, easy-to-manage backend and a one-command local development environment. Key benefits:
 
-This stack strikes a balance between simplicity for newcomers and flexibility for experienced teams. It accelerates development of a secure authentication flow and a polished dashboard, while leaving room to plug in databases, test suites, and advanced features as the project grows.
+- **Rapid UI Development:** Pre-built components (`shadcn/ui` + Tailwind) and TypeScript typing make building features quick and reliable.  
+- **Secure User Management:** Better Auth handles all authentication flows, letting you focus on core application logic.  
+- **BFF Pattern:** Next.js API routes keep service URLs private and centralize error handling and request validation.  
+- **Unified Dev Environment:** Docker Compose ensures every team member works with the same setup, reducing onboarding time and “it works on my machine” issues.
+
+Together, these choices provide a solid foundation for building a user-facing interface to your Golang MCP service. You can now focus on implementing your calculator and dice-rolling logic, confident that the authentication, UI, and infrastructure are already in place.

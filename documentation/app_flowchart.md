@@ -1,14 +1,14 @@
 flowchart TD
-  Start[Landing Page]
-  SignUpPage[Sign Up Page]
-  SignInPage[Sign In Page]
-  AuthAPI[Authentication API Endpoint]
-  DashboardPage[Dashboard Page]
-  Start -->|Select Sign Up| SignUpPage
-  Start -->|Select Sign In| SignInPage
-  SignUpPage -->|Submit Credentials| AuthAPI
-  SignInPage -->|Submit Credentials| AuthAPI
-  AuthAPI -->|Success| DashboardPage
-  AuthAPI -->|Error| SignUpPage
-  AuthAPI -->|Error| SignInPage
-  DashboardPage -->|Click Logout| Start
+    Start[User visits app]  
+    Start --> Login[Redirect to login page]  
+    Login --> Dashboard[Protected Dashboard]  
+    Dashboard --> Input[User enters expression]  
+    Input --> Calculate[Click Calculate button]  
+    Calculate --> APIRoute[POST to api mcp calculate]  
+    APIRoute --> Validate[Validate user session]  
+    Validate --> CallService[Server to server call to Golang service]  
+    CallService --> GolangService[Golang MCP Service]  
+    GolangService --> Result[Return calculation result]  
+    Result --> APIRoute  
+    APIRoute --> UIUpdate[Forward result to UI]  
+    UIUpdate --> Display[Update UI with result]  

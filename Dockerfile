@@ -1,55 +1,52 @@
-# Use the official Node.js 18 image
-FROM node:18-alpine AS base
+# 多阶段构建 - 构建阶段
+FROM golang:1.21-alpine AS builder
 
-# Install dependencies only when needed
-FROM base AS deps
-# Check https://github.com/nodejs/docker-node/tree/b4117f9333da4138b03a546ec926ef50a31506c3#nodealpine to understand why libc6-compat might be needed.
-RUN apk add --no-cache libc6-compat
+# 设置工作目录
 WORKDIR /app
 
-# Install dependencies based on the preferred package manager
-COPY package.json package-lock.json* ./
-RUN npm ci
+# 安装构建依赖
+RUN apk add --no-cache git
 
-# Rebuild the source code only when needed
-FROM base AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
+# 复制 go mod 文件
+COPY go.mod go.sum ./
+
+# 下载依赖
+RUN go mod download
+
+# 复制源代码
 COPY . .
 
-# Generate Prisma/Drizzle client
-RUN npm run db:generate
+# 构建应用
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o main .
 
-# Build the application
-RUN npm run build
+# 运行阶段
+FROM alpine:latest
 
-# Production image, copy all the files and run next
-FROM base AS runner
+# 安装 CA 证书（用于 HTTPS 请求）
+RUN apk --no-cache add ca-certificates
+
+# 创建非 root 用户
+RUN addgroup -g 1001 -S appgroup && \
+    adduser -u 1001 -S appuser -G appgroup
+
+# 设置工作目录
 WORKDIR /app
 
-ENV NODE_ENV=production
+# 从构建阶段复制可执行文件
+COPY --from=builder /app/main .
 
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+# 设置文件权限
+RUN chown appuser:appgroup /app/main
 
-COPY --from=builder /app/public ./public
+# 切换到非 root 用户
+USER appuser
 
-# Set the correct permission for prerender cache
-RUN mkdir .next
-RUN chown nextjs:nodejs .next
+# 暴露端口
+EXPOSE 8080
 
-# Automatically leverage output traces to reduce image size
-# https://nextjs.org/docs/advanced-features/output-file-tracing
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# 设置环境变量
+ENV GIN_MODE=release
+ENV PORT=8080
 
-USER nextjs
-
-EXPOSE 3000
-
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
-
-# server.js is created by next build from the standalone output
-# https://nextjs.org/docs/pages/api-reference/next-config-js/output
-CMD ["node", "server.js"]
+# 运行应用
+CMD ["./main"]
