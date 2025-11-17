@@ -1,117 +1,100 @@
-# Project Requirements Document: codeguide-starter
-
----
+# Project Requirements Document (PRD)
 
 ## 1. Project Overview
 
-The **codeguide-starter** project is a boilerplate web application that provides a ready-made foundation for any web project requiring secure user authentication and a post-login dashboard. It sets up the common building blocks—sign-up and sign-in pages, API routes to handle registration and login, and a simple dashboard interface driven by static data. By delivering this skeleton, it accelerates development time and ensures best practices are in place from day one.
+This project uses the `codeguide-starter-fullstack` repository as the starting point for a user-facing web application that connects to a Golang-based MCP (Microservice Calculations & Processes) backend. It provides a preconfigured Next.js/TypeScript frontend with user authentication, theming, and a protected dashboard. On that dashboard, authenticated users can calculate mathematical expressions and roll dice via your Golang service.
 
-This starter kit is being built to solve the friction developers face when setting up repeated common tasks: credential handling, session management, page routing, and theming. Key objectives include: 1) delivering a fully working authentication flow (registration & login), 2) providing a gated dashboard area upon successful login, 3) establishing a clear, maintainable project structure using Next.js and TypeScript, and 4) demonstrating a clean theming approach with global and section-specific CSS. Success is measured by having an end-to-end login journey in under 200 lines of code and zero runtime type errors.
-
----
+By building on this template, we avoid reinventing common functionality—like signup/login, UI components, routing, and database setup—and focus entirely on integrating the Golang MCP service. Success is measured by a seamless end-to-end flow: secure login, intuitive inputs for expression and dice tools, reliable proxying through Next.js API routes, and clear display of results with minimal latency.
 
 ## 2. In-Scope vs. Out-of-Scope
 
-### In-Scope (Version 1)
-- User registration (sign-up) form with validation
-- User login (sign-in) form with validation
-- Next.js API routes under `/api/auth/route.ts` handling:
-  - Credential validation
-  - Password hashing (e.g., bcrypt)
-  - Session creation or JWT issuance
-- Protected dashboard pages under `/dashboard`:
-  - `layout.tsx` wrapping dashboard content
-  - `page.tsx` rendering static data from `data.json`
-- Global application layout in `/app/layout.tsx`
-- Basic styling via `globals.css` and `dashboard/theme.css`
-- TypeScript strict mode enabled
+In-Scope (Version 1.0):
+- User signup, login, logout via Better Auth integration.
+- Protected dashboard page within Next.js App Router.
+- Expression calculator UI (input field + “Calculate” button).
+- Dice roller UI (dice type selector + “Roll” button).
+- Next.js API routes (`/api/mcp/calculate`, `/api/mcp/roll`) that proxy requests to the Golang MCP service.
+- Drizzle ORM setup for user database (PostgreSQL) to store user profiles (optional: calculation history).
+- Light/dark theme toggle via `next-themes` and Tailwind CSS.
+- Docker Compose setup to launch Next.js frontend, PostgreSQL, and Golang service together.
 
-### Out-of-Scope (Later Phases)
-- Integration with a real database (PostgreSQL, MongoDB, etc.)
-- Advanced authentication flows (password reset, email verification, MFA)
-- Role-based access control (RBAC)
-- Multi-tenant or white-label theming
-- Unit, integration, or end-to-end testing suites
-- CI/CD pipeline and production deployment scripts
-
----
+Out-of-Scope (Deferred to Later Phases):
+- Mobile app or native clients.
+- Advanced analytics (charts or dashboards for past calculations).
+- Role-based access control beyond basic authentication.
+- Multi-tenant support or enterprise features.
+- CI/CD pipelines and production deployment scripts (bootstrapped locally).
+- Integration with payment or subscription services.
 
 ## 3. User Flow
 
-A new visitor lands on the root URL and sees a welcome page with options to **Sign Up** or **Sign In**. If they choose Sign Up, they fill in their email, password, and hit “Create Account.” The form submits to `/api/auth/route.ts`, which hashes the password, creates a new user session or token, and redirects them to the dashboard. If any input is invalid, an inline error message explains the issue (e.g., “Password too short”).
+When a new user visits the site, they land on the public homepage. They click “Sign Up” to create an account (email + password) or use “Log In” if they already have credentials. After authentication via Better Auth, they are redirected to a protected dashboard. A sidebar or header displays their username and a “Log Out” button, ensuring they can end their session at any time.
 
-Once authenticated, the user is taken to the `/dashboard` route. Here they see a sidebar or header defined by `dashboard/layout.tsx`, and the main panel pulls in static data from `data.json`. They can log out (if that control is present), but otherwise their entire session is managed by server-side cookies or tokens. Returning users go directly to Sign In, submit credentials, and upon success they land back on `/dashboard`. Any unauthorized access to `/dashboard` redirects back to Sign In.
-
----
+On the dashboard, two panels are presented side by side or stacked on mobile: one for expression calculation and one for dice rolling. In the expression panel, the user enters a formula (e.g., `10 * (5 - 2)`) and clicks “Calculate.” In the dice panel, they select a dice type (e.g., D6, D20) and click “Roll.” Each action sends a request to a Next.js API route, which then forwards it to the Golang server. The response appears below the input—showing the numeric result or the dice outcome—along with optional error messages if the service fails.
 
 ## 4. Core Features
 
-- **Sign-Up Page (`/app/sign-up/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Sign-In Page (`/app/sign-in/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Authentication API (`/app/api/auth/route.ts`)**: Handles both registration and login based on HTTP method, integrates password hashing (bcrypt) and session or JWT logic.
-- **Global Layout (`/app/layout.tsx` + `globals.css`)**: Shared header, footer, and CSS resets across all pages.
-- **Dashboard Layout (`/app/dashboard/layout.tsx` + `dashboard/theme.css`)**: Sidebar or top nav for authenticated flows, section-specific styling.
-- **Dashboard Page (`/app/dashboard/page.tsx`)**: Reads `data.json`, renders it as cards or tables.
-- **Static Data Source (`/app/dashboard/data.json`)**: Example dataset to demo dynamic rendering.
-- **TypeScript Configuration**: `tsconfig.json` with strict mode and path aliases (if any).
-
----
+- **Authentication**: Email/password signup and login via Better Auth; protects dashboard routes by server-side session checks.
+- **Protected Dashboard**: Only accessible to authenticated users; shows greeting, theme toggle, and two tool panels.
+- **Expression Calculator UI**: Input field with validation (non-empty, valid characters), “Calculate” button, result display or error message.
+- **Dice Roller UI**: Dropdown selector for dice types (D4, D6, D8, D10, D12, D20), “Roll” button, random result display.
+- **API Proxy Routes**: Next.js Route Handlers in `/app/api/mcp/calculate/route.ts` and `/app/api/mcp/roll/route.ts` that:
+  - Validate session and input.
+  - Forward requests to the Golang MCP service over HTTP.
+  - Parse and sanitize the JSON response.
+  - Return a structured JSON object to the frontend.
+- **Database Integration**: Drizzle ORM with PostgreSQL for user profiles; optional history table for calculations.
+- **Theming**: Light/dark mode toggle stored in local storage; applied via Tailwind CSS and `next-themes`.
+- **Dockerized Setup**: `docker-compose.yaml` includes Next.js, PostgreSQL, and Golang service; one-command startup.
 
 ## 5. Tech Stack & Tools
 
-- **Framework**: Next.js (App Router) for file-based routing, SSR/SSG, and API routes.
-- **Language**: TypeScript for type safety.
-- **UI Library**: React 18 for component-based UI.
-- **Styling**: Plain CSS via `globals.css` (global reset) and `theme.css` (sectional styling). Can easily migrate to CSS Modules or Tailwind in the future.
-- **Backend**: Node.js runtime provided by Next.js API routes.
-- **Password Hashing**: bcrypt (npm package).
-- **Session/JWT**: NextAuth.js or custom JWT logic (to be decided in implementation).
-- **IDE & Dev Tools**: VS Code with ESLint, Prettier extensions. Optionally, Cursor.ai for AI-assisted coding.
-
----
+- **Frontend**:
+  - Next.js 15 with App Router (React 18, Server Components).
+  - TypeScript for type safety.
+  - Tailwind CSS v4 for utility-first styling.
+  - `shadcn/ui` for prebuilt React components (inputs, buttons, cards, tables).
+  - `next-themes` for theme management.
+- **Backend (BFF Layer in Next.js)**:
+  - Better Auth SDK for authentication and session management.
+  - Route Handlers for API endpoints.
+  - Drizzle ORM + PostgreSQL for user data.
+- **Golang MCP Service**:
+  - Exposed HTTP endpoints (e.g., `/calculate`, `/roll`).
+  - JSON request/response contract (to be documented with OpenAPI).
+- **Infrastructure & Tooling**:
+  - Docker & Docker Compose for local environment.
+  - PostgreSQL container for persistence.
+  - VS Code recommended for IDE; optional plugins: Windsurf (AI code completions), Cursor.
+  - Optional OpenAPI/Swagger for API contract documentation.
 
 ## 6. Non-Functional Requirements
 
-- **Performance**: Initial page load under 200 ms on a standard broadband connection. API responses under 300 ms.
+- **Performance**: Frontend bundle size < 200KB gzip; dashboard load time < 2s on 3G; API proxy latency < 200ms.
 - **Security**:
-  - HTTPS only in production.
-  - Proper CORS, CSRF protection for API routes.
-  - Secure password storage (bcrypt with salt).
-  - No credentials or secrets checked into version control.
-- **Scalability**: Structure must support adding database integration, caching layers, and advanced auth flows without rewiring core app.
-- **Usability**: Forms should give real-time feedback on invalid input. Layout must be responsive (mobile > 320 px).
-- **Maintainability**: Code must adhere to TypeScript strict mode. Linting & formatting enforced by ESLint/Prettier.
-
----
+  - HTTPS for all communications.
+  - OWASP Top 10 considerations (input validation, sanitization, CSRF protection).
+  - Secure storage of session tokens and environment variables.
+- **Scalability**: Stateless Next.js API routes allow horizontal scaling; PostgreSQL and Golang services can be scaled separately.
+- **Availability**: Aim for 99.9% uptime (monitored in later phases).
+- **Accessibility & Usability**: WCAG 2.1 AA compliance; keyboard navigation; visible focus states; color contrast in both themes.
 
 ## 7. Constraints & Assumptions
 
-- **No Database**: Dashboard uses only `data.json`; real database integration is deferred.
-- **Node Version**: Requires Node.js >= 14.
-- **Next.js Version**: Built on Next.js 13+ App Router.
-- **Authentication**: Assumes availability of bcrypt or NextAuth.js at implementation time.
-- **Hosting**: Targets serverless or Node.js-capable hosting (e.g., Vercel, Netlify).
-- **Browser Support**: Modern evergreen browsers; no IE11 support required.
-
----
+- The Golang MCP service is already implemented and reachable over HTTP at a known base URL (configurable via environment variable).
+- Better Auth service account and credentials are available.
+- Docker Desktop or equivalent is installed for local development.
+- Developers have Node.js v20+ and Go installed locally or in containers.
+- No other microservices are integrated in version 1.0—focus is on a single MCP service.
 
 ## 8. Known Issues & Potential Pitfalls
 
-- **Static Data Limitation**: `data.json` is only for demo. A real API or database will be needed to avoid stale data.
-  *Mitigation*: Define a clear interface for data fetching so swapping to a live endpoint is trivial.
-
-- **Global CSS Conflicts**: Using global styles can lead to unintended overrides.
-  *Mitigation*: Plan to migrate to CSS Modules or utility-first CSS in Phase 2.
-
-- **API Route Ambiguity**: Single `/api/auth/route.ts` handling both sign-up and sign-in could get complex.
-  *Mitigation*: Clearly branch on HTTP method (`POST /register` vs. `POST /login`) or split into separate files.
-
-- **Lack of Testing**: No test suite means regressions can slip in.
-  *Mitigation*: Build a minimal Jest + React Testing Library setup in an early iteration.
-
-- **Error Handling Gaps**: Client and server must handle edge cases (network failures, malformed input).
-  *Mitigation*: Define a standard error response schema and show user-friendly messages.
+- **CORS/Networking**: The Next.js API proxy must handle CORS correctly if the Golang service listens on a different host or port. Mitigate by using internal Docker network names.
+- **API Rate Limits**: If the Golang MCP service has request limits, implement exponential backoff or client-side throttling.
+- **Error Propagation**: Ensure that errors from Golang (e.g., syntax errors in expressions) are caught and returned with meaningful messages, not HTTP 500.
+- **Environment Configuration**: Misconfigured `.env` variables can break service URLs or database connections. Provide a sample `.env.example` and clear README instructions.
+- **Schema Migrations**: If extending the user database for history logging, manage migrations with Drizzle’s migration CLI to avoid schema drift.
 
 ---
 
-This PRD should serve as the single source of truth for the AI model or any developer generating the next set of technical documents: Tech Stack Doc, Frontend Guidelines, Backend Structure, App Flow, File Structure, and IDE Rules. It contains all functional and non-functional requirements with no ambiguity, enabling seamless downstream development.
+This PRD provides a clear blueprint for the AI model (and future developers) to implement the full-stack interface, from authentication to API proxying and rich UI interactions, without any guesswork. You can now generate the subsequent Technical Stack Document, Frontend Guidelines, Backend Structure, and App Flow diagrams based on this single source of truth.
